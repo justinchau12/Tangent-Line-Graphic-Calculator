@@ -1,71 +1,83 @@
 import matplotlib.pyplot as plt
-from matplotlib.widgets import Slider
+from matplotlib.widgets import Slider, TextBox
 import numpy as np
-import math
+import tkinter as tk
+from pathlib import Path
+import function
 
 # Constants
-sliderMinVal = 0
-sliderMaxVal = 5
-sliderDefaultVal = (sliderMinVal + sliderMaxVal)/2
-a = -0.5
-k = 1
-d = -math.pi/4
-c = 0
-
-# Function to update the plot based on the slider value
-def update_plot(val):
-   pointX = slider.val
-   pointY = a * math.sin(k * (pointX - d)) + c
-
-   m = a * math.cos(k * (pointX - d)) + c
-   tangentX = np.linspace(0, 2 * math.pi, 100)
-   tangentY = m * (tangentX - pointX) + pointY
-   ax.cla()
-   ax.grid()
-   ax.plot(pointX, pointY, 'ro')
-   ax.plot(tangentX, tangentY, '--b')
-   ax.plot(x, y, '-g')
-   fig.canvas.draw_idle()
+sliderMinVal = -10
+sliderMaxVal = 10
+sliderDefaultVal = 0
+defaultExpression = 'sin(x)'
 
 # Create a figure and axes
-fig, ax = plt.subplots()
-# ax.set(xlabel='time (s)', ylabel='voltage (mV)',
-#        title='Graph')
+fig, ax = plt.subplots(num='Tangent Line Graphic Calculator')
 ax.grid()
 plt.subplots_adjust(bottom=0.25)
 
-# Generate & plot the initial data
-x = np.linspace(0, 2 * math.pi, 100)
-y = a * np.sin(k * (x - d)) + c
+# Set toolbar icon
+icon_path = Path(__file__).parent / "assets" / "icon.png"
+root = fig.canvas.manager.window
+icon = tk.PhotoImage(file=str(icon_path))
+root.iconphoto(True, icon)
+root._icon = icon
+
+# Create a TextBox
+axbox = fig.add_axes((0.1, 0.05, 0.8, 0.075))
+text_box = TextBox(axbox, "y = ", textalignment="center")
+text_box.set_val(defaultExpression)
 
 # Create a Slider
-ax_slider = plt.axes([0.1, 0.1, 0.65, 0.03], facecolor='lightgoldenrodyellow')
+ax_slider = fig.add_axes([0.15, 0.15, 0.65, 0.03], facecolor='lightgoldenrodyellow')
 slider = Slider(ax_slider, 'X-Value of Point', sliderMinVal, sliderMaxVal, valinit=sliderDefaultVal)
-update_plot(slider.val) 
 
-# Connect the Slider to the update function
-slider.on_changed(update_plot)
+# Functino to evaluate corresponding y-value(s)
+def evaluateAtX(xValue, expression):
+   try:
+      yValue = eval(expression, {'x': xValue} | function.getSafeFunctions())
+   except SyntaxError:
+      yValue = np.empty_like(x)
+   return yValue
+
+# Generate & plot the initial data
+x = np.linspace(ax.get_xlim()[0], ax.get_xlim()[1], 100)
+graph, = ax.plot(x, evaluateAtX(x, text_box.text), 'b')
+tangentLine, = ax.plot(slider.val, evaluateAtX(slider.val, text_box.text), '--g')
+tangentPoint, = ax.plot(slider.val, evaluateAtX(slider.val, text_box.text), 'bo')
+
+# Update graph when user zoomed in or out
+def update_graph():
+   x = np.linspace(ax.get_xlim()[0], ax.get_xlim()[1], 100)
+   y = evaluateAtX(x, text_box.text)
+   pointX = slider.val
+   pointY = evaluateAtX(pointX, text_box.text)
+   m = function.getDerivative(pointX, text_box.text)
+   tangentX = np.linspace(ax.get_xlim()[0], ax.get_xlim()[1], 100)
+   tangentY = m * (x - pointX) + pointY
+
+   graph.set_data(x, y)
+   tangentPoint.set_data([pointX], [pointY])
+   tangentLine.set_data(tangentX, tangentY)
+
+   fig.canvas.draw_idle()
+
+# Connecting update_graph function to components
+def on_lims_change(event_ax):
+   update_graph()
+
+ax.callbacks.connect('xlim_changed', on_lims_change)
+ax.callbacks.connect('ylim_changed', on_lims_change)
+
+def onTextChange(expression):
+   update_graph()
+
+text_box.on_text_change(onTextChange)
+text_box.on_submit(onTextChange)
+
+def on_changed(val):
+   update_graph()
+
+slider.on_changed(on_changed)
 
 plt.show()
-
-# t = np.arange(-2.0, 2.0, 0.001)
-# l, = ax.plot(t, np.zeros_like(t), lw=2)
-
-# def submit(expression):
-#     """
-#     Update the plotted function to the new math *expression*.
-
-#     *expression* is a string using "t" as its independent variable, e.g.
-#     "t ** 3".
-#     """
-#     ydata = eval(expression, {'np': np}, {'x': x})
-#     l.set_ydata(ydata)
-#     ax.relim()
-#     ax.autoscale_view()
-#     plt.draw()
-
-
-# axbox = fig.add_axes((0.1, 0.05, 0.8, 0.075))
-# text_box = TextBox(axbox, "Evaluate", textalignment="center")
-# text_box.on_submit(submit)
-# text_box.set_val("t ** 2")  # Trigger `submit` with the initial string.

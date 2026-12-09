@@ -53,8 +53,7 @@ pointLabel = ax.text(0.01, 0.99, "",
 
 # Generate & plot the initial data
 x = np.linspace(ax.get_xlim()[0], ax.get_xlim()[1], maxPoints)
-y = function.evaluateAtX(x, text_box.text)
-y = np.broadcast_to(y, x.shape)
+y = np.broadcast_to(function.evaluateAtX(x, text_box.text), x.shape) # Broadcast_to converts scalar constant expression to an array
 graph, = ax.plot(x, y, 'b')
 tangentLine, = ax.plot(slider.val, function.evaluateAtX(slider.val, text_box.text), '--g')
 tangentPoint, = ax.plot(slider.val, function.evaluateAtX(slider.val, text_box.text), 'bo')
